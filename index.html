@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side by Side</title>
+<meta name="claude:search" content="A simple two-column notepad. Each side has its own title and rich text editor with a word count, and both sides sit in one shared panel split by a thin divider. Scrolling can be synced between the sides or turned off. Divider lines can be added to split both sides into matching sections. Text is saved in the browser and can be downloaded as a plain text file. Similar to a split-screen notes or comparison writing tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F3F2EE;
+  --card:#FDFDFB;
+  --ink:#1E1E1C;
+  --muted:#7C7B73;
+  --line:#E3E2DB;
+  --accent:#55695F;
+  --hover:#EEEDE7;
+  --warn:#9A3F2E;
+  --serif:'Newsreader',Georgia,serif;
+  --sans:'Source Sans 3',system-ui,-apple-system,'Segoe UI',sans-serif;
+  /* divider gaps: top clears the title row, bottom clears the word count row */
+  --gap-top:68px;
+  --gap-bottom:52px;
+}
+*{box-sizing:border-box;border-radius:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);min-height:100vh;padding:84px 24px 48px}
+button{font-family:var(--sans)}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block}
+
+/* floating toolbar */
+.bar{position:fixed;top:16px;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100vw - 16px);z-index:10;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;
+  background:var(--card);border:1px solid var(--line);padding:4px}
+.bar button{all:unset;cursor:pointer;min-width:34px;height:32px;padding:0 6px;display:grid;place-items:center;
+  font-family:var(--sans);font-size:16px;color:var(--ink);white-space:nowrap}
+.bar button:hover{background:var(--hover)}
+.bar .sep{width:1px;height:16px;background:var(--line);margin:0 6px;flex:none}
+.bar .b{font-weight:700}.bar .i{font-style:italic}.bar .u{text-decoration:underline}.bar .s{text-decoration:line-through}
+.bar .q{font-size:24px;line-height:1;padding-top:7px}
+.bar .t{font-size:14px;padding:0 10px}
+.bar #sync.on{color:var(--accent);font-weight:600}
+.bar #clr.sure{color:var(--warn);font-weight:600;padding:0 10px;flex:0 0 auto}
+button:focus-visible,.title:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+
+/* page */
+.frame{max-width:960px;margin:0 auto}
+.hello{margin:8px 0 22px;font-size:14px;color:var(--muted);min-height:1.2em}
+.hello.warn{color:var(--warn)}
+
+/* one shared panel holding both sections */
+.wrap{position:relative;display:flex;align-items:stretch;height:min(74vh,780px);min-height:420px;
+  background:var(--card);border:1px solid var(--line)}
+/* the divider: thin, with gaps at the top and bottom */
+.wrap::after{content:"";position:absolute;left:50%;top:var(--gap-top);bottom:var(--gap-bottom);
+  width:1px;background:var(--line);pointer-events:none}
+
+.card{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
+
+.head{display:flex;align-items:center;gap:8px;padding:16px 14px 0 22px}
+.title{flex:1;min-width:0;border:0;background:transparent;font-family:var(--serif);font-size:23px;font-weight:600;color:var(--ink);padding:2px 0}
+.title::placeholder{color:#B4B3AA;font-weight:400}
+.title:focus{outline:none}
+.dl1{all:unset;cursor:pointer;width:30px;height:28px;display:grid;place-items:center;color:var(--muted)}
+.dl1:hover{background:var(--hover);color:var(--ink)}
+.dl1 svg{width:17px;height:17px}
+
+.editor{flex:1;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;padding:16px 22px 12px;outline:none;font-size:17px;line-height:1.65;overflow-wrap:anywhere;caret-color:var(--accent)}
+.editor::-webkit-scrollbar{display:none}
+.editor:empty::before{content:attr(data-ph);color:#B4B3AA;pointer-events:none}
+.editor p,.editor div{margin:0 0 .7em}
+.editor h3{font-size:1em;font-weight:700;line-height:inherit;margin:1em 0 .25em}
+.editor h3:first-child{margin-top:0}
+.editor ul,.editor ol{margin:0 0 .7em;padding-left:1.4em}
+.editor li{margin:.15em 0}
+.editor li::marker{color:var(--accent)}
+.editor blockquote{margin:0 0 .7em;padding-left:14px;border-left:2px solid var(--accent);color:#4A4A45}
+.editor ::selection{background:#DCE5DF}
+.count{padding:10px 22px 14px;font-size:13px;color:var(--muted)}
+
+/* divider lines that sit across both sides */
+.editor .split,.editor .split div{margin:0}
+.split{position:relative;padding:10px 0;user-select:none;-webkit-user-select:none}
+.split .gap{display:block;height:0}
+.split .rule{position:relative;border-top:1px dashed var(--accent)}
+.split .x{all:unset;cursor:pointer;position:absolute;right:0;top:-11px;width:22px;height:22px;display:grid;place-items:center;background:var(--card);color:var(--muted);font-size:16px;line-height:1;opacity:.5}
+.split .x::before{content:'×'}
+.split:hover .x,.split .x:focus-visible{opacity:1;color:var(--warn)}
+
+@media (max-width:820px){
+  .wrap{flex-direction:column;height:auto;min-height:0}
+  .card{height:56vh;min-height:320px}
+  /* divider turns horizontal, with gaps at both ends */
+  .wrap::after{left:22px;right:22px;top:50%;bottom:auto;width:auto;height:1px}
+}
+@media (max-width:900px){body{padding-top:112px}}
+@media (max-width:640px){
+  body{padding:140px 14px 40px}
+  .bar{left:8px;right:8px;margin:0;width:auto;padding:3px}
+  .bar button{flex:1 1 auto;min-width:0;padding:0 8px}
+  .bar .sep{display:none}
+}
+@media print{body{padding:0;background:#fff}.bar,.dl1,.count,.hello,.wrap::after,.split .x{display:none}.wrap{border:0;height:auto}.card{height:auto}}
+</style>
+</head>
+<body>
+
+<div class="bar" id="bar" role="toolbar" aria-label="Formatting">
+  <button class="b" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold">B</button>
+  <button class="i" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic">I</button>
+  <button class="u" data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline">U</button>
+  <button class="s" data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough">S</button>
+  <span class="sep"></span>
+  <button class="t" data-act="heading" title="Turn the current line into a small heading">Heading</button>
+  <button data-cmd="insertUnorderedList" title="Bullet list" aria-label="Bullet list"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+  <button data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11"/><g fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-size="7" font-weight="700"><text x="1.5" y="8.5">1</text><text x="1.5" y="14.5">2</text><text x="1.5" y="20.5">3</text></g></svg></button>
+  <button class="q" data-act="quote" title="Quote" aria-label="Quote">&ldquo;</button>
+  <button class="t" data-act="clearstyle" title="Remove formatting and heading from the selection">Clear style</button>
+  <span class="sep"></span>
+  <button class="t" id="split" title="Add a divider line at the cursor, on both sides">Split</button>
+  <button class="t on" id="sync" aria-pressed="true" title="Scroll both sides together. Turning it on keeps the positions you have now.">Sync: On</button>
+  <span class="sep"></span>
+  <button class="t" id="dl" title="Download both sides in one file (Ctrl+S)">Download</button>
+  <button class="t" id="clr" title="Clear both sides">Clear all</button>
+</div>
+
+<div class="frame">
+  <p class="hello" id="status" aria-live="polite"></p>
+  <main class="wrap">
+    <section class="card" data-i="0">
+      <div class="head">
+        <input class="title" placeholder="Title" aria-label="Left title" maxlength="140">
+        <button class="dl1" title="Download this side" aria-label="Download left side"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+      </div>
+      <div class="editor" contenteditable="true" spellcheck="true" data-ph="Paste or write here"></div>
+      <div class="count">0 words</div>
+    </section>
+    <section class="card" data-i="1">
+      <div class="head">
+        <input class="title" placeholder="Title" aria-label="Right title" maxlength="140">
+        <button class="dl1" title="Download this side" aria-label="Download right side"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+      </div>
+      <div class="editor" contenteditable="true" spellcheck="true" data-ph="Paste or write here"></div>
+      <div class="count">0 words</div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  const cards=[...document.querySelectorAll('.card')];
+  const ed=cards.map(c=>c.querySelector('.editor'));
+  const ti=cards.map(c=>c.querySelector('.title'));
+  const cn=cards.map(c=>c.querySelector('.count'));
+  const status=document.getElementById('status');
+  let current=0, timer=null, dirty=false, ready=false, multi=false;
+
+  try{document.execCommand('defaultParagraphSeparator',false,'p')}catch(e){}
+
+  function say(msg){
+    if(multi){status.textContent='This page is open in another tab. Edits in one tab can overwrite the other.';status.classList.add('warn')}
+    else{status.textContent=msg;status.classList.remove('warn')}
+  }
+
+  /* warn if the page is open in two tabs (last save wins, so edits could be lost) */
+  if('BroadcastChannel' in window){
+    const bc=new BroadcastChannel('side-by-side');
+    bc.onmessage=e=>{
+      if(e.data==='hi')bc.postMessage('here');
+      multi=true;say('');
+    };
+    bc.postMessage('hi');
+  }
+
+  /* storage: IndexedDB first, localStorage as fallback */
+  const KEY='side-by-side-v1';
+  function idb(){return new Promise((res,rej)=>{
+    if(!window.indexedDB)return rej();
+    const r=indexedDB.open('side-by-side',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
+  })}
+  async function load(){
+    try{const db=await idb();
+      return await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(KEY);
+        q.onsuccess=()=>res(q.result);q.onerror=()=>rej()});
+    }catch(e){try{return JSON.parse(localStorage.getItem(KEY))}catch(_){return null}}
+  }
+  async function store(data){
+    try{const db=await idb();
+      await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(data,KEY);
+        t.oncomplete=res;t.onerror=()=>rej(t.error)});
+      return true;
+    }catch(e){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(_){return false}}
+  }
+
+  const snapshot=()=>({t:ti.map(i=>i.value),h:ed.map(e=>e.innerHTML),at:Date.now()});
+  function counts(){ed.forEach((e,i)=>{
+    const t=e.innerText.trim(),n=t?t.split(/\s+/).length:0;
+    cn[i].textContent=n.toLocaleString()+(n===1?' word':' words');
+  })}
+  async function save(){
+    clearTimeout(timer);timer=null;
+    if(!ready)return;
+    const ok=await store(snapshot());
+    dirty=false;counts();
+    say(ok?'All changes saved in this browser':'Could not save. Download a copy to be safe.');
+  }
+  function queue(){
+    dirty=true;say('Saving...');
+    clearTimeout(timer);timer=setTimeout(save,700);
+  }
+  window.addEventListener('pagehide',()=>{if(dirty)save()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty)save()});
+  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+  /* editing */
+  const setActive=i=>{current=i;cards.forEach((c,j)=>c.classList.toggle('active',i===j))};
+  cards.forEach((c,i)=>{
+    ed[i].addEventListener('focus',()=>setActive(i));
+    ti[i].addEventListener('focus',()=>setActive(i));
+    ed[i].addEventListener('input',()=>{reconcile();ed.forEach(fixEdges);scheduleAlign();queue()});
+    ed[i].addEventListener('click',ev=>{const x=ev.target.closest&&ev.target.closest('.split .x');if(x)removePair(x.closest('.split').dataset.id)});
+    ti[i].addEventListener('input',queue);
+    ti[i].addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ed[i].focus()}});
+    ed[i].addEventListener('paste',e=>{
+      e.preventDefault();
+      const text=(e.clipboardData||window.clipboardData).getData('text/plain').replace(/\r\n?/g,'\n');
+      const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const parts=text.split(/\n+/);
+      if(parts.length===1)document.execCommand('insertText',false,text);
+      else document.execCommand('insertHTML',false,parts.map(l=>'<p>'+(esc(l)||'<br>')+'</p>').join(''));
+    });
+    c.querySelector('.dl1').addEventListener('click',()=>downloadOne(i));
+  });
+
+  /* toolbar */
+  const bar=document.getElementById('bar');
+  const clr=document.getElementById('clr'),clrHTML=clr.innerHTML;let clrTimer=null;
+  function resetClr(){clearTimeout(clrTimer);clr.classList.remove('sure');clr.innerHTML=clrHTML}
+  function clearBoth(){
+    if(!clr.classList.contains('sure')){
+      clr.classList.add('sure');clr.textContent='Sure?';
+      clrTimer=setTimeout(resetClr,3000);return;
+    }
+    resetClr();
+    ed.forEach(e=>e.innerHTML='');ti.forEach(t=>t.value='');
+    queue();counts();
+  }
+  bar.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()});
+  bar.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.id==='dl'){downloadBoth();return}
+    if(b.id==='clr'){clearBoth();return}
+    if(b.id==='sync'){toggleSync();return}
+    if(b.id==='split'){addSplit();return}
+    if(document.activeElement!==ed[current])ed[current].focus({preventScroll:true});
+    const act=b.dataset.act;
+    if(b.dataset.cmd)document.execCommand(b.dataset.cmd,false,null);
+    else if(act==='heading')document.execCommand('formatBlock',false,'H3'); /* adds only, never toggles off */
+    else if(act==='quote'){
+      const v=(document.queryCommandValue('formatBlock')||'').toUpperCase();
+      document.execCommand('formatBlock',false,v==='BLOCKQUOTE'?'P':'BLOCKQUOTE');
+    }
+    else if(act==='clearstyle'){
+      document.execCommand('removeFormat',false,null);
+      const v=(document.queryCommandValue('formatBlock')||'').toUpperCase();
+      if(v==='H3'||v==='BLOCKQUOTE')document.execCommand('formatBlock',false,'P');
+    }
+    queue();
+  });
+
+  /* download as plain text */
+  function toText(root){
+    let out='';
+    (function walk(n){
+      n.childNodes.forEach(c=>{
+        if(c.nodeType===3){out+=c.nodeValue;return}
+        if(c.nodeType!==1)return;
+        const t=c.tagName;
+        if(c.classList.contains('split')){out+='----------\n\n';return}
+        if(t==='BR'){out+='\n';return}
+        if(t==='UL'||t==='OL'){let k=0;c.childNodes.forEach(li=>{
+          if(li.tagName!=='LI')return;k++;
+          out+=(t==='UL'?'- ':k+'. ');walk(li);out+='\n'});out+='\n';return}
+        if(t==='H3'){out+='## ';walk(c);out+='\n\n';return}
+        if(t==='BLOCKQUOTE'){out+='> ';walk(c);out+='\n\n';return}
+        if(t==='P'||t==='DIV'){walk(c);out+='\n\n';return}
+        walk(c);
+      });
+    })(root);
+    return out.replace(/\n{3,}/g,'\n\n').trim()+'\n';
+  }
+  const clean=s=>s.trim().replace(/[\\/:*?"<>|]+/g,'').slice(0,40);
+  const label=i=>ti[i].value.trim()||(i?'Right side':'Left side');
+  const block=i=>{const t=label(i);return t+'\n'+'='.repeat(Math.min(t.length,60))+'\n\n'+toText(ed[i])};
+  /* Inside Claude, downloads go through its own download feature. Anywhere else (GitHub Pages, a local file), the normal browser download is used. */
+  let dlApi=null;
+  try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dlApi=d}).catch(()=>{})}catch(e){}
+  function saveFile(name,text){
+    if(dlApi){dlApi.save({filename:name,data:text}).catch(()=>{});return}
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+    a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }
+  /* one side, one file */
+  function downloadOne(i){saveFile((clean(label(i))||'note')+'.txt',block(i))}
+  /* both sides, ONE file (browsers often block a second automatic download) */
+  function downloadBoth(){
+    const names=ti.map(t=>clean(t.value)).filter(Boolean);
+    saveFile((names.length?names.join(' and '):'side-by-side')+'.txt',
+      block(0)+'\n----------------------------------------\n\n'+block(1));
+  }
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();downloadBoth()}
+  });
+
+  /* dividers: matching lines on both sides, kept level by padding the shorter side */
+  const syncBtn=document.getElementById('sync');
+  let at=0;
+  function scheduleAlign(){cancelAnimationFrame(at);at=requestAnimationFrame(align)}
+  window.addEventListener('resize',scheduleAlign);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(scheduleAlign);
+  function mk(id){
+    const d=document.createElement('div');
+    d.className='split';d.contentEditable='false';d.dataset.id=id;
+    const g=document.createElement('span');g.className='gap';
+    const r=document.createElement('div');r.className='rule';
+    const x=document.createElement('button');x.type='button';x.className='x';
+    x.title='Remove this divider from both sides';x.setAttribute('aria-label','Remove divider');
+    r.appendChild(x);d.append(g,r);return d;
+  }
+  const isS=n=>n&&n.nodeType===1&&n.classList.contains('split');
+  function fixEdges(e){
+    const p=()=>{const x=document.createElement('p');x.appendChild(document.createElement('br'));return x};
+    if(isS(e.firstChild))e.insertBefore(p(),e.firstChild);
+    e.querySelectorAll('.split').forEach(s=>{const n=s.nextSibling;if(!n||isS(n))s.after(p())});
+  }
+  function reconcile(){
+    const ids=ed.map(e=>[...e.querySelectorAll('.split')].map(s=>s.dataset.id));
+    [0,1].forEach(i=>ed[i].querySelectorAll('.split').forEach(s=>{if(!ids[1-i].includes(s.dataset.id))s.remove()}));
+  }
+  const pos=(s,e)=>s.getBoundingClientRect().top-e.getBoundingClientRect().top+e.scrollTop;
+  function align(){
+    const gp=s=>s.querySelector('.gap');
+    ed[0].querySelectorAll('.split').forEach(a=>{
+      const b=ed[1].querySelector('.split[data-id='+a.dataset.id+']');if(!b)return;
+      const d=pos(a,ed[0])-pos(b,ed[1]);
+      if(Math.abs(d)<0.5)return;
+      let ha=parseFloat(gp(a).style.height)||0,hb=parseFloat(gp(b).style.height)||0;
+      if(d>0)hb+=d;else ha-=d;
+      const m=Math.min(ha,hb);
+      gp(a).style.height=(ha-m)+'px';gp(b).style.height=(hb-m)+'px';
+    });
+  }
+  function addSplit(){
+    const e=ed[current],o=ed[1-current],sel=window.getSelection();
+    const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    const a=mk(id),b=mk(id);
+    let blk=null;
+    if(sel.rangeCount&&e.contains(sel.anchorNode)){blk=sel.anchorNode;while(blk&&blk.parentNode!==e)blk=blk.parentNode}
+    if(blk){
+      let start=false;
+      try{const r=document.createRange();r.setStart(blk,0);r.setEnd(sel.anchorNode,sel.anchorOffset);start=r.toString()===''&&blk.textContent!==''}catch(_){}
+      e.insertBefore(a,start?blk:blk.nextSibling);
+    }else e.appendChild(a);
+    let nx=a.nextSibling;while(nx&&!isS(nx))nx=nx.nextSibling;
+    const mate=nx&&o.querySelector('.split[data-id='+nx.dataset.id+']');
+    o.insertBefore(b,mate||null);
+    fixEdges(e);fixEdges(o);
+    e.focus({preventScroll:true});
+    const r=document.createRange();r.setStart(a.nextSibling,0);r.collapse(true);
+    sel.removeAllRanges();sel.addRange(r);
+    const t=a.nextSibling.nodeType===1?a.nextSibling:a;
+    if(t.scrollIntoView)t.scrollIntoView({block:'nearest'});
+    scheduleAlign();queue();
+  }
+  function removePair(id){
+    ed.forEach(e=>{const s=e.querySelector('.split[data-id='+id+']');if(s)s.remove()});
+    scheduleAlign();queue();
+  }
+  function toggleSync(){
+    sync=!sync;
+    if(sync)off=ed[1].scrollTop-ed[0].scrollTop;
+    syncBtn.textContent=sync?'Sync: On':'Sync: Off';
+    syncBtn.classList.toggle('on',sync);
+    syncBtn.setAttribute('aria-pressed',String(sync));
+  }
+
+  /* synced scrolling: both sides move together and keep the gap they had when sync was switched on */
+  let lock=-1,sync=true,off=0;
+  ed.forEach((e,i)=>e.addEventListener('scroll',()=>{
+    if(!sync||lock===i)return;
+    const o=ed[1-i];
+    lock=1-i;
+    o.scrollTop=i===0?e.scrollTop+off:e.scrollTop-off;
+    requestAnimationFrame(()=>{lock=-1});
+  }));
+
+  /* start */
+  load().then(d=>{
+    if(d){ti.forEach((t,i)=>t.value=(d.t&&d.t[i])||'');ed.forEach((e,i)=>e.innerHTML=(d.h&&d.h[i])||'')}
+    ready=true;counts();setActive(0);reconcile();ed.forEach(fixEdges);scheduleAlign();
+    say(d?'Restored from this browser':'Nothing saved yet');
+  });
+})();
+</script>
+</body>
+</html>
